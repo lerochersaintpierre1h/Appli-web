@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Gestion — Rocher Saint Pierre 1H</title>
-  <!-- Ajout des favicons -->
   <!-- Ajout des favicons (avec anti-cache pour Safari) -->
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=2">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=2">
@@ -210,6 +209,7 @@
                   <th class="px-1.5 py-2 align-middle leading-tight">Tarif<br>Héb.</th>
                   <th class="px-1.5 py-2 align-middle">Ménage</th>
                   <th class="px-1.5 py-2 align-middle leading-tight">Taxe<br>Séj.</th>
+                  <th class="px-1.5 py-2 align-middle">Linge</th>
                   <th class="px-1.5 py-2 align-middle font-extrabold text-emerald-400 leading-tight">Total<br>Séjour</th>
                   <th class="px-1.5 py-2 align-middle">Annul.</th>
                   <th class="px-1.5 py-2 align-middle text-center">Fiche</th>
@@ -232,14 +232,14 @@
                     </td>
                     <td class="px-1.5 py-1.5">
                       <span class="px-3 py-1 rounded-full text-[10px] font-bold uppercase inline-block text-center shadow-sm"
-      :class="{
-        'bg-slate-100 text-slate-700': res.codeTarif === 'public' || !res.codeTarif,
-        'bg-blue-100 text-blue-800': res.codeTarif === 'booking',
-        'bg-emerald-100 text-emerald-800': res.codeTarif === 'libre',
-        'bg-purple-100 text-purple-800': res.codeTarif === 'perso',
-        'bg-gray-800 text-white': res.codeTarif === 'black'
-      }"
-      x-text="res.codeTarif || 'public'"></span>
+                            :class="{
+                              'bg-slate-100 text-slate-700': res.codeTarif === 'public' || !res.codeTarif,
+                              'bg-blue-100 text-blue-800': res.codeTarif === 'booking',
+                              'bg-emerald-100 text-emerald-800': res.codeTarif === 'libre',
+                              'bg-purple-100 text-purple-800': res.codeTarif === 'perso',
+                              'bg-gray-800 text-white': res.codeTarif === 'black'
+                            }"
+                            x-text="res.codeTarif || 'public'"></span>
                     </td>
                     <td class="px-1.5 py-1.5">
                       <span class="px-1 py-0.5 rounded text-[10px] font-bold uppercase block text-center"
@@ -249,6 +249,7 @@
                     <td class="px-1.5 py-1.5 text-slate-700 font-medium" x-text="formatCurrency(res.prixTotal)"></td>
                     <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcMenage(res))"></td>
                     <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcTaxeSejour(res))"></td>
+                    <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcLingeFacture(res))"></td>
                     <td class="px-1.5 py-1.5 font-extrabold text-emerald-700" x-text="formatCurrency(calcTotalSejour(res))"></td>
                     
                     <td class="px-1.5 py-1.5 text-center">
@@ -263,7 +264,7 @@
                   </tr>
                 </template>
                 <tr x-show="filteredReservationsByYear.length === 0">
-                  <td colspan="16" class="p-8 text-center text-slate-400 text-sm">Aucune réservation enregistrée pour l'année <span x-text="currentYear"></span>.</td>
+                  <td colspan="17" class="p-8 text-center text-slate-400 text-sm">Aucune réservation enregistrée pour l'année <span x-text="currentYear"></span>.</td>
                 </tr>
               </tbody>
             </table>
@@ -355,18 +356,18 @@
                     </td>
 
                     <td class="p-1 text-center align-middle">
-  <span x-show="getReservationForTarif(w)"
-        class="px-2 py-0.5 rounded-full text-[8px] font-bold uppercase inline-block shadow-sm min-w-[50px]"
-        :class="{
-          'bg-slate-100 text-slate-700': getReservationForTarif(w) && (!getReservationForTarif(w).codeTarif || getReservationForTarif(w).codeTarif === 'public'),
-          'bg-blue-100 text-blue-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'booking',
-          'bg-emerald-100 text-emerald-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'libre',
-          'bg-purple-100 text-purple-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'perso',
-          'bg-gray-800 text-white': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'black'
-        }"
-        x-text="getReservationForTarif(w) ? (getReservationForTarif(w).codeTarif || 'public') : ''">
-  </span>
-</td>
+                      <span x-show="getReservationForTarif(w)"
+                            class="px-2 py-0.5 rounded-full text-[8px] font-bold uppercase inline-block shadow-sm min-w-[50px]"
+                            :class="{
+                              'bg-slate-100 text-slate-700': getReservationForTarif(w) && (!getReservationForTarif(w).codeTarif || getReservationForTarif(w).codeTarif === 'public'),
+                              'bg-blue-100 text-blue-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'booking',
+                              'bg-emerald-100 text-emerald-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'libre',
+                              'bg-purple-100 text-purple-800': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'perso',
+                              'bg-gray-800 text-white': getReservationForTarif(w) && getReservationForTarif(w).codeTarif === 'black'
+                            }"
+                            x-text="getReservationForTarif(w) ? (getReservationForTarif(w).codeTarif || 'public') : ''">
+                      </span>
+                    </td>
                     
                     <td class="p-1 text-center font-bold text-[8px] text-slate-600" x-text="formatDate(w.startISO) + ' - ' + formatDate(w.endISO)"></td>
                     
@@ -440,6 +441,13 @@
                   <div class="space-y-1.5 bg-slate-800 p-2 sm:p-2.5 rounded-lg border border-slate-700">
                     <div class="flex justify-between items-center pb-1 border-b border-slate-700"><span class="font-semibold text-slate-300 text-[9px] sm:text-[11px] truncate">Taxe de Séjour :</span><span class="font-bold text-amber-300 text-[10px] sm:text-xs ml-2" x-text="formatCurrency(comptaMetrics.taxeCalculer)"></span></div>
                     <div class="flex justify-between items-center pb-1 border-b border-slate-700"><span class="font-semibold text-slate-300 text-[9px] sm:text-[11px] truncate">Coût Conciergerie :</span><span class="font-bold text-emerald-300 text-[10px] sm:text-xs ml-2" x-text="formatCurrency(comptaMetrics.coutTotalConciergerie)"></span></div>
+                    <div class="flex justify-between items-center pb-1 border-b border-slate-700">
+                      <span class="font-semibold text-slate-300 text-[9px] sm:text-[11px] truncate">Linge (Coût Réel / Gain) :</span>
+                      <span class="font-bold text-indigo-300 text-[10px] sm:text-xs ml-2">
+                        <span x-text="formatCurrency(comptaMetrics.totalLingeReel)"></span>
+                        <span class="text-emerald-400" x-text="' (+' + formatCurrency(comptaMetrics.gainLinge) + ')'"></span>
+                      </span>
+                    </div>
                     <div class="flex justify-between items-center pb-1 border-b border-slate-700"><span class="font-semibold text-slate-300 text-[9px] sm:text-[11px] truncate">Copro, Énergie, Taxes :</span><span class="font-bold text-orange-300 text-[10px] sm:text-xs ml-2" x-text="formatCurrency(comptaTotalRambaud + comptaTotalSorea + comptaTotalTaxesDirectes)"></span></div>
                     <div class="flex justify-between items-center"><span class="font-semibold text-slate-300 text-[9px] sm:text-[11px] truncate">Impôts & Assurances :</span><span class="font-bold text-rose-300 text-[10px] sm:text-xs ml-2" x-text="formatCurrency(comptaCalculImpots.totalImpots + (Number(getComptaYearData(currentYear).assuranceAppart)||0) + (Number(getComptaYearData(currentYear).assuranceCredit)||0))"></span></div>
                   </div>
@@ -480,7 +488,6 @@
     <!-- MODAL NOUVELLE RÉSERVATION -->
     <div x-show="showModalNew" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" x-cloak>
       
-      <!-- L'ajout de max-h-[90vh] et overflow-y-auto permet à la modale de scroller sur iPhone -->
       <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-4 sm:p-6 relative max-h-[90vh] overflow-y-auto">
         <button @click="showModalNew = false" class="absolute top-3 right-3 sm:top-4 sm:right-4 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-6 h-6"></i></button>
         
@@ -496,7 +503,6 @@
           </select>
         </div>
 
-        <!-- Réduction des espaces (space-y-3, gap-3) sur mobile, et normaux sur Mac (sm:space-y-5) -->
         <form @submit.prevent="submitReservation()" class="space-y-3 sm:space-y-5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
             <div>
@@ -558,6 +564,45 @@
             </div>
           </div>
 
+          <!-- Option Location de Linge -->
+          <div class="p-3 sm:p-4 rounded-2xl border border-slate-100 bg-slate-50/50 space-y-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase text-center">Option Location de Linge</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label class="block text-[9px] font-bold text-slate-500 uppercase mb-1 text-center">Lit Double</label>
+                <div class="flex items-center rounded-full border border-slate-200 bg-white overflow-hidden">
+                  <button type="button" @click="form.nbLitDouble = Math.max(0, (form.nbLitDouble || 0) - 1)" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-r">-</button>
+                  <input type="number" min="0" x-model.number="form.nbLitDouble" :class="{'zero-clair': !form.nbLitDouble}" class="w-full text-center py-1 text-xs outline-none font-bold text-slate-700 bg-transparent">
+                  <button type="button" @click="form.nbLitDouble = (form.nbLitDouble || 0) + 1" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-l">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[9px] font-bold text-slate-500 uppercase mb-1 text-center">Lit Simple</label>
+                <div class="flex items-center rounded-full border border-slate-200 bg-white overflow-hidden">
+                  <button type="button" @click="form.nbLitSimple = Math.max(0, (form.nbLitSimple || 0) - 1)" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-r">-</button>
+                  <input type="number" min="0" x-model.number="form.nbLitSimple" :class="{'zero-clair': !form.nbLitSimple}" class="w-full text-center py-1 text-xs outline-none font-bold text-slate-700 bg-transparent">
+                  <button type="button" @click="form.nbLitSimple = (form.nbLitSimple || 0) + 1" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-l">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[9px] font-bold text-slate-500 uppercase mb-1 text-center">Serviette</label>
+                <div class="flex items-center rounded-full border border-slate-200 bg-white overflow-hidden">
+                  <button type="button" @click="form.nbServiette = Math.max(0, (form.nbServiette || 0) - 1)" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-r">-</button>
+                  <input type="number" min="0" x-model.number="form.nbServiette" :class="{'zero-clair': !form.nbServiette}" class="w-full text-center py-1 text-xs outline-none font-bold text-slate-700 bg-transparent">
+                  <button type="button" @click="form.nbServiette = (form.nbServiette || 0) + 1" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-l">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[9px] font-bold text-slate-500 uppercase mb-1 text-center">Tapis/Torch.</label>
+                <div class="flex items-center rounded-full border border-slate-200 bg-white overflow-hidden">
+                  <button type="button" @click="form.nbTapis = Math.max(0, (form.nbTapis || 0) - 1)" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-r">-</button>
+                  <input type="number" min="0" x-model.number="form.nbTapis" :class="{'zero-clair': !form.nbTapis}" class="w-full text-center py-1 text-xs outline-none font-bold text-slate-700 bg-transparent">
+                  <button type="button" @click="form.nbTapis = (form.nbTapis || 0) + 1" class="w-8 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold border-l">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
             <div>
               <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 text-center">Téléphone</label>
@@ -582,7 +627,6 @@
           </div>
         </form>
       </div>
-    </div>
     </div>
 
     <!-- MODAL FICHE CLIENT -->
@@ -610,6 +654,7 @@
               <p>Hébergement seul : <span class="font-semibold text-slate-800" x-text="formatCurrency(selectedRes.prixTotal)"></span></p>
               <p>Ménage : <span class="font-semibold text-slate-800" x-text="formatCurrency(calcMenage(selectedRes))"></span></p>
               <p>Taxe de séjour : <span class="font-semibold text-slate-800" x-text="formatCurrency(calcTaxeSejour(selectedRes))"></span></p>
+              <p>Linge : <span class="font-semibold text-slate-800" x-text="formatCurrency(calcLingeFacture(selectedRes))"></span></p>
               <div class="border-t my-1 pt-1">
                 <p class="font-extrabold text-slate-900">Total Séjour : <span x-text="formatCurrency(calcTotalSejour(selectedRes))"></span></p>
               </div>

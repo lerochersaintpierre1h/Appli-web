@@ -75,7 +75,7 @@ function app() {
     },
     reservations: [],
 
-    form: { nom: '', prenom: '', origine: 'booking', kitBebe: 'non', dateDebut: '', dateFin: '', nbAdulte: 1, nbEnfant: 0, telephone: '', email: '', adresse: '', codePostal: '', ville: '', pays: 'France' },
+    form: { nom: '', prenom: '', origine: 'booking', kitBebe: 'non', dateDebut: '', dateFin: '', nbAdulte: 1, nbEnfant: 0, telephone: '', email: '', adresse: '', codePostal: '', ville: '', pays: 'France', nbLitDouble: 0, nbLitSimple: 0, nbServiette: 0, nbTapis: 0 },
     isLoaded: false,
     saveTimeout: null,
 
@@ -248,8 +248,7 @@ function app() {
         const dataToSave = {
           donnees: this.donnees,
           gridTarifs: this.gridTarifs,
-          comptaData: this.comptaData,
-          reservations: this.reservations // <- AJOUTER CETTE LIGNE
+          comptaData: this.comptaData
         };
         const cleanData = JSON.parse(JSON.stringify(dataToSave));
 
@@ -442,6 +441,7 @@ function app() {
 
     get comptaMetrics() {
       const yr = String(this.currentYear);
+      const currentD = (this.donneesParAnnee && this.donneesParAnnee[yr]) ? this.donneesParAnnee[yr] : this.donnees;
       const yearRes = this.reservations.filter(r => r.dateDebut && r.dateDebut.startsWith(yr));
       
       const totalGainBrut = yearRes.reduce((sum, r) => sum + this.calcTotalSejour(r), 0);
@@ -449,7 +449,7 @@ function app() {
       const totalOfficiel = yearRes.filter(r => {
         const tarif = String(r.codeTarif).toLowerCase().trim();
         return tarif !== 'black' && tarif !== 'perso';
-      }).reduce((sum, r) => sum + this.calcTotalSejour(r), 0);
+      }).reduce((sum, r) => sum + this.calcTotalSejour(r) - this.calcLingeFacture(r), 0);
       
       const taxeCalculer = yearRes.reduce((sum, r) => sum + this.calcTaxeSejour(r), 0);
       const nbNuitsTotal = yearRes.reduce((sum, r) => sum + this.calcNights(r.dateDebut, r.dateFin), 0);
@@ -466,10 +466,10 @@ function app() {
       const paiementsARecevoir = yearRes.reduce((sum, r) => sum + this.calcResteAPayer(r), 0);
       const menageEnPlus = Number(this.getComptaYearData(yr).menageEnPlus) || 0;
       const nbMenages = yearRes.filter(r => String(r.forceMenageNon).toLowerCase().trim() !== 'oui').length;
-      
       const nbRemiseCles = yearRes.filter(r => String(r.codeTarif).toLowerCase().trim() !== 'perso' && String(r.origine).toLowerCase().trim() !== 'perso').length;
+      const nbRemiseLinge = yearRes.filter(r => this.calcLingeReel(r) > 0).length;
       
-      const coutTotalConciergerie = ((nbMenages + menageEnPlus) * (Number(this.donnees.prixReelMenage) || 60)) + (nbRemiseCles * (Number(this.donnees.prixRemiseCle) || 60));
+      const coutTotalConciergerie = ((nbMenages + menageEnPlus) * (Number(currentD.prixReelMenage) || 60)) + (nbRemiseCles * (Number(currentD.prixRemiseCle) || 60)) + (nbRemiseLinge * (currentD.prixRemiseLinge !== undefined ? Number(currentD.prixRemiseLinge) : 10));
       const nbSejours = yearRes.length;
       const totalPersonnes = yearRes.reduce((sum, r) => sum + (Number(r.nbAdulte) || 0) + (Number(r.nbEnfant) || 0), 0);
       
@@ -479,11 +479,14 @@ function app() {
          return origine === 'valloire résa' || origine === 'valloire reservation';
       }).length;
       const nbRetour = yearRes.filter(r => String(r.origine).toLowerCase().trim() === 'retour').length;
-      
       const nbPerso = yearRes.filter(r => String(r.codeTarif).toLowerCase().trim() === 'perso' || String(r.origine).toLowerCase().trim() === 'perso').length;
+
+      const totalLingeFacture = yearRes.reduce((sum, r) => sum + this.calcLingeFacture(r), 0);
+      const totalLingeReel = yearRes.reduce((sum, r) => sum + this.calcLingeReel(r), 0);
+      const gainLinge = totalLingeFacture - totalLingeReel;
       
       return { 
-        totalGainBrut, totalOfficiel, taxeCalculer, nbNuitsTotal, nbNuitsOfficiel, nbSemaines, tauxOccupation, paiementsRecus, paiementsARecevoir, nbMenages, menageEnPlus, totalMenagesConciergerie: nbMenages + menageEnPlus, nbRemiseCles, nbPerso: nbPerso, coutTotalConciergerie, nbSejours, nbMoyenPersonnes: nbSejours > 0 ? (totalPersonnes / nbSejours).toFixed(2) : 0, nbOrigineBooking: nbBooking, nbOrigineValloire: nbValloire, nbOrigineRetour: nbRetour, nbOriginePerso: nbPerso, pctOrigineBooking: nbSejours > 0 ? Math.round((nbBooking / nbSejours) * 100) : 0, pctOrigineValloire: nbSejours > 0 ? Math.round((nbValloire / nbSejours) * 100) : 0, pctOrigineRetour: nbSejours > 0 ? Math.round((nbRetour / nbSejours) * 100) : 0, pctOriginePerso: nbSejours > 0 ? Math.round((nbPerso / nbSejours) * 100) : 0
+        totalGainBrut, totalOfficiel, taxeCalculer, nbNuitsTotal, nbNuitsOfficiel, nbSemaines, tauxOccupation, paiementsRecus, paiementsARecevoir, nbMenages, menageEnPlus, totalMenagesConciergerie: nbMenages + menageEnPlus, nbRemiseCles, nbRemiseLinge, nbPerso: nbPerso, coutTotalConciergerie, nbSejours, nbMoyenPersonnes: nbSejours > 0 ? (totalPersonnes / nbSejours).toFixed(2) : 0, nbOrigineBooking: nbBooking, nbOrigineValloire: nbValloire, nbOrigineRetour: nbRetour, nbOriginePerso: nbPerso, pctOrigineBooking: nbSejours > 0 ? Math.round((nbBooking / nbSejours) * 100) : 0, pctOrigineValloire: nbSejours > 0 ? Math.round((nbValloire / nbSejours) * 100) : 0, pctOrigineRetour: nbSejours > 0 ? Math.round((nbRetour / nbSejours) * 100) : 0, pctOriginePerso: nbSejours > 0 ? Math.round((nbPerso / nbSejours) * 100) : 0, totalLingeFacture, totalLingeReel, gainLinge
       };
     },
 
@@ -504,7 +507,7 @@ function app() {
 
     get comptaTotalGeneralCharges() {
       const d = this.getComptaYearData(this.currentYear);
-      return this.comptaMetrics.taxeCalculer + this.comptaMetrics.coutTotalConciergerie + (Number(d.assuranceAppart)||0) + (Number(d.assuranceCredit)||0) + this.comptaTotalRambaud + this.comptaTotalSorea + this.comptaTotalTaxesDirectes + (Number(d.forfait)||0) + (Number(d.centralResa)||0) + (Number(d.internet)||0) + this.comptaTotalAutres + this.comptaCalculImpots.totalImpots;
+      return this.comptaMetrics.taxeCalculer + this.comptaMetrics.coutTotalConciergerie + (Number(d.assuranceAppart)||0) + (Number(d.assuranceCredit)||0) + this.comptaTotalRambaud + this.comptaTotalSorea + this.comptaTotalTaxesDirectes + (Number(d.forfait)||0) + (Number(d.centralResa)||0) + (Number(d.internet)||0) + this.comptaTotalAutres + this.comptaCalculImpots.totalImpots + this.comptaMetrics.totalLingeReel;
     },
 
    get comptaTaxeRestante() {
@@ -621,7 +624,32 @@ function app() {
       if (['libre', 'perso', 'black'].includes(codeTarif)) return Number(row.libre) || 0;
       return Number(row.public) || 0;
     },
+getDonneesForRes(res) {
+      if (!res || !res.dateDebut) return this.donnees;
+      const yr = res.dateDebut.split('-')[0];
+      return (this.donneesParAnnee && this.donneesParAnnee[yr]) ? this.donneesParAnnee[yr] : this.donnees;
+    },
 
+    calcLingeFacture(res) {
+      if (!res || this.isPerso(res)) return 0;
+      const dSettings = this.getDonneesForRes(res);
+      const p = dSettings.prixLinge || { litDoubleFacture: 20, litSimpleFacture: 18, servietteFacture: 8, tapisFacture: 8 };
+      return (Number(res.nbLitDouble) || 0) * (Number(p.litDoubleFacture) || 0) +
+             (Number(res.nbLitSimple) || 0) * (Number(p.litSimpleFacture) || 0) +
+             (Number(res.nbServiette) || 0) * (Number(p.servietteFacture) || 0) +
+             (Number(res.nbTapis) || 0) * (Number(p.tapisFacture) || 0);
+    },
+
+    calcLingeReel(res) {
+      if (!res || this.isPerso(res)) return 0;
+      const dSettings = this.getDonneesForRes(res);
+      const p = dSettings.prixLinge || { litDoubleReel: 19, litSimpleReel: 16, servietteReel: 6, tapisReel: 5 };
+      return (Number(res.nbLitDouble) || 0) * (Number(p.litDoubleReel) || 0) +
+             (Number(res.nbLitSimple) || 0) * (Number(p.litSimpleReel) || 0) +
+             (Number(res.nbServiette) || 0) * (Number(p.servietteReel) || 0) +
+             (Number(res.nbTapis) || 0) * (Number(p.tapisReel) || 0);
+    },
+    
     calcMenage(res) { return (!res || res.forceMenageNon === 'oui' || res.codeTarif === 'perso') ? 0 : (['public', 'libre', 'black'].includes(res.codeTarif || 'public') ? (Number(this.donnees.prixMenage) || 0) : 0); },
     calcTaxeSejour(res) { 
       if (!res || !res.dateDebut || ['perso', 'black', 'booking'].includes(res.codeTarif || 'public')) return 0;
@@ -632,7 +660,7 @@ function app() {
       }
       return this.calcNights(res.dateDebut, res.dateFin) * (Number(res.nbAdulte) || 0) * rate; 
     },
-    calcTotalSejour(res) { return !res ? 0 : (Number(res.prixTotal) || 0) + this.calcMenage(res) + this.calcTaxeSejour(res); },
+    calcTotalSejour(res) { return !res ? 0 : (Number(res.prixTotal) || 0) + this.calcMenage(res) + this.calcTaxeSejour(res) + this.calcLingeFacture(res); },
     
     calcAcompte(res) {
       if (!res) return 0;
@@ -644,13 +672,18 @@ function app() {
 
     recalculateAllReservations() { this.reservations.forEach(r => { if (!r.codeTarif) r.codeTarif = 'public'; r.prixTotal = this.calculateStayPrice(r.dateDebut, r.dateFin, r.codeTarif); }); },
 
-    openModalNewRes() { this.form = { nom: '', prenom: '', origine: 'booking', kitBebe: 'non', dateDebut: '', dateFin: '', nbAdulte: 1, nbEnfant: 0, telephone: '', email: '', adresse: '', codePostal: '', ville: '', pays: 'France' }; this.showModalNew = true; },
+   openModalNewRes() { this.form = { nom: '', prenom: '', origine: 'booking', kitBebe: 'non', dateDebut: '', dateFin: '', nbAdulte: 1, nbEnfant: 0, telephone: '', email: '', adresse: '', codePostal: '', ville: '', pays: 'France', nbLitDouble: 0, nbLitSimple: 0, nbServiette: 0, nbTapis: 0 }; this.showModalNew = true; },
     
     onStartDateChange() { if (this.form.dateFin && this.form.dateFin < this.form.dateDebut) this.form.dateFin = this.form.dateDebut; },
 
     submitReservation() {
       if (this.form.dateFin <= this.form.dateDebut) return alert('La date de départ doit être après l\'arrivée.');
-      
+      if (this.isPerso(this.form)) {
+        this.form.nbLitDouble = 0;
+        this.form.nbLitSimple = 0;
+        this.form.nbServiette = 0;
+        this.form.nbTapis = 0;
+      }
       const tarifDefaut = this.form.origine === 'booking' ? 'booking' : 'public';
 
       const newRes = { 
