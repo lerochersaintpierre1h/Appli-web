@@ -79,22 +79,37 @@ function app() {
     isLoaded: false,
     saveTimeout: null,
 
+    switchDonneesYear(yr) {
+      const key = String(yr);
+      if (!this.donneesParAnnee) this.donneesParAnnee = {};
+      if (!this.donneesParAnnee[key]) {
+        const prevKey = String(yr - 1);
+        if (this.donneesParAnnee[prevKey]) {
+          this.donneesParAnnee[key] = JSON.parse(JSON.stringify(this.donneesParAnnee[prevKey]));
+          this.donneesParAnnee[key].fermetures = [{debut:'', fin:''}, {debut:'', fin:''}, {debut:'', fin:''}, {debut:'', fin:''}];
+        } else if (this.donnees && Object.keys(this.donnees).length > 0) {
+          this.donneesParAnnee[key] = JSON.parse(JSON.stringify(this.donnees));
+        }
+      }
+      if (this.donneesParAnnee[key]) {
+        this.donnees = this.donneesParAnnee[key];
+      }
+    },
+
     loadLocalBackup() {
       try {
         const raw = localStorage.getItem('rocher_app_data');
         if (raw) {
           const data = JSON.parse(raw);
+          if (data.donneesParAnnee) this.donneesParAnnee = data.donneesParAnnee;
           if (data.donnees) this.donnees = data.donnees;
           if (data.gridTarifs) this.gridTarifs = data.gridTarifs;
           if (data.comptaData) this.comptaData = data.comptaData;
           if (Array.isArray(data.reservations) && data.reservations.length > 0) {
             this.reservations = data.reservations;
           }
-          this.isLoaded = true;
-          this.syncCustomReservationLines();
-          this.renderCalendar();
-          this.syncCustomReservationLines();
-          this.recalculateAllReservations(); // <-- LIGNE À REMETTRE ICI
+          this.switchDonneesYear(this.currentYear);
+          this.recalculateAllReservations();
           this.renderCalendar();
         }
       } catch (e) {
@@ -105,6 +120,7 @@ function app() {
     saveLocalBackup() {
       try {
         const state = {
+          donneesParAnnee: this.donneesParAnnee,
           donnees: this.donnees,
           gridTarifs: this.gridTarifs,
           comptaData: this.comptaData,
@@ -122,7 +138,6 @@ function app() {
 
       if (localStorage.getItem('hasSession') === 'true') {
         this.isAuthenticated = true;
-        this.isLoaded = true;
       }
 
       firebase.auth().onAuthStateChanged((user) => {
@@ -133,7 +148,6 @@ function app() {
         } else {
           if (localStorage.getItem('hasSession') !== 'true') {
             this.isAuthenticated = false;
-            this.isLoaded = true;
           }
         }
       });
@@ -162,7 +176,7 @@ function app() {
     },
 
     loadFirebaseData() {
-      db.collection("locations").doc("rocher1H").onSnapshot((doc) => {
+      db.collection("locations").doc("rocher1H").onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.exists) {
           const data = doc.data();
           if (data.donneesParAnnee) this.donneesParAnnee = data.donneesParAnnee;
@@ -170,9 +184,12 @@ function app() {
           if (data.gridTarifs) this.gridTarifs = data.gridTarifs;
           if (data.comptaData) this.comptaData = data.comptaData;
           
-          
-          this.isLoaded = true;
-          this.recalculateAllReservations(); // Recalcul avec les tarifs qui viennent de charger
+          this.switchDonneesYear(this.currentYear);
+
+          if (!doc.metadata.fromCache) {
+            this.isLoaded = true;
+          }
+          this.recalculateAllReservations();
           this.saveLocalBackup();
           this.renderCalendar();
           this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
@@ -187,13 +204,14 @@ function app() {
         this.cleanDuplicates();
         this.saveLocalBackup();
         this.syncCustomReservationLines();
-        this.recalculateAllReservations(); // Recalcul avec les résas qui viennent de charger
+        this.recalculateAllReservations();
         this.renderCalendar();
         this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
       }, (err) => console.error("Erreur lecture résas :", err));
     },
 
     syncCustomReservationLines() {
+      if (!this.isLoaded) return;
       let changed = false;
 
       Object.keys(this.gridTarifs).forEach(key => {
@@ -201,6 +219,7 @@ function app() {
           const resExists = this.reservations.some(r => `CUST-${r.dateDebut}_${r.dateFin}` === key);
           if (!resExists) {
             delete this.gridTarifs[key];
+            db.collection("locations").doc("rocher1H").update({ [`gridTarifs.${key}`]: firebase.firestore.FieldValue.delete() }).catch(() => {});
             changed = true;
           }
         }
@@ -218,7 +237,10 @@ function app() {
           const key = `CUST-${res.dateDebut}_${res.dateFin}`;
           if (!this.gridTarifs[key]) {
             const defaultPublic = Math.round((400 / 7) * nuits);
-            const bookingVal = this.calculateBookingPrice(defaultPublic);
+            const dSettings = this.getDonneesForRes(res);
+            const pct = Number(dSettings.pctBooking) || 0;
+            const menage = Number(dSettings.prixMenage) || 0;
+            const bookingVal = this.roundToMultiple(defaultPublic * (1 + (pct / 100)) + menage, 10);
             this.gridTarifs[key] = { 
               key, 
               label: `${res.nom} ${res.prenom}`, 
@@ -246,6 +268,7 @@ function app() {
       clearTimeout(this.saveTimeout);
       this.saveTimeout = setTimeout(() => {
         const dataToSave = {
+          donneesParAnnee: this.donneesParAnnee,
           donnees: this.donnees,
           gridTarifs: this.gridTarifs,
           comptaData: this.comptaData
@@ -285,6 +308,7 @@ function app() {
     },
 
     onYearChange() {
+      this.switchDonneesYear(this.currentYear);
       this.renderCalendar();
       this.syncCustomReservationLines();
       this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
@@ -300,6 +324,36 @@ function app() {
       const fullName = (res.nom + ' ' + (res.prenom || '')).toLowerCase().trim();
       const reverseName = ((res.prenom || '') + ' ' + res.nom).toLowerCase().trim();
       return fullName === 'indispo perso' || reverseName === 'indispo perso';
+    },
+    hasLinge(res) {
+      if (!res || this.isPerso(res)) return false;
+      return (Number(res.nbLitDouble) || 0) > 0 ||
+             (Number(res.nbLitSimple) || 0) > 0 ||
+             (Number(res.nbServiette) || 0) > 0 ||
+             (Number(res.nbTapis) || 0) > 0;
+    },
+
+    get filteredLingeByYear() {
+      return this.filteredReservationsByYear.filter(r => this.hasLinge(r));
+    },
+
+    get totauxLingeByYear() {
+      return this.filteredLingeByYear.reduce((acc, r) => {
+        acc.litDouble += Number(r.nbLitDouble) || 0;
+        acc.litSimple += Number(r.nbLitSimple) || 0;
+        acc.serviette += Number(r.nbServiette) || 0;
+        acc.tapis += Number(r.nbTapis) || 0;
+        return acc;
+      }, { litDouble: 0, litSimple: 0, serviette: 0, tapis: 0 });
+    },
+
+    get nextReservation() {
+      const now = new Date();
+      const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      return [...this.reservations]
+        .filter(r => r.dateDebut && r.dateDebut >= todayISO)
+        .sort((a, b) => a.dateDebut.localeCompare(b.dateDebut))[0] || null;
     },
 
     isRefundable(dateStr) {
@@ -597,10 +651,23 @@ function app() {
       }
     },
 
-    get filteredGridTarifs() { return Object.values(this.gridTarifs).filter(r => r.startISO && r.startISO.startsWith(String(this.currentYear))).sort((a, b) => a.startISO.localeCompare(b.startISO)); },
-    get filteredReservationsByYear() { return this.reservations.filter(r => r.dateDebut && r.dateDebut.startsWith(String(this.currentYear))).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut)); },
-    get filteredPaiementsByYear() { return this.filteredReservationsByYear.filter(r => !this.isPerso(r)); },
-    
+    get filteredGridTarifs() {
+      const currentYearRows = Object.values(this.gridTarifs).filter(r => r.startISO && r.startISO.startsWith(String(this.currentYear)));
+      const customLines = currentYearRows.filter(r => r.isCustom);
+      return currentYearRows.filter(row => {
+        if (row.isCustom) return true;
+        const isCovered = customLines.some(cust => (row.startISO < cust.endISO && row.endISO > cust.startISO));
+        return !isCovered;
+      }).sort((a, b) => a.startISO.localeCompare(b.startISO));
+    },
+get filteredReservationsByYear() {
+      return this.reservations.filter(r => r.dateDebut && r.dateDebut.startsWith(String(this.currentYear))).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut));
+    },
+
+    get filteredPaiementsByYear() {
+      return this.filteredReservationsByYear.filter(r => !this.isPerso(r));
+    },
+
     getTarifRowForStay(dateDebut, dateFin) {
       const customKey = `CUST-${dateDebut}_${dateFin}`;
       if (this.gridTarifs[customKey]) return this.gridTarifs[customKey];
@@ -650,21 +717,27 @@ getDonneesForRes(res) {
              (Number(res.nbTapis) || 0) * (Number(p.tapisReel) || 0);
     },
     
-    calcMenage(res) { return (!res || res.forceMenageNon === 'oui' || res.codeTarif === 'perso') ? 0 : (['public', 'libre', 'black'].includes(res.codeTarif || 'public') ? (Number(this.donnees.prixMenage) || 0) : 0); },
-    calcTaxeSejour(res) { 
+    calcMenage(res) {
+      const dSettings = this.getDonneesForRes(res);
+      return (!res || res.forceMenageNon === 'oui' || res.codeTarif === 'perso') ? 0 : (['public', 'libre', 'black'].includes(res.codeTarif || 'public') ? (Number(dSettings.prixMenage) || 0) : 0);
+    },
+    
+calcTaxeSejour(res) {
       if (!res || !res.dateDebut || ['perso', 'black', 'booking'].includes(res.codeTarif || 'public')) return 0;
       const yr = res.dateDebut.split('-')[0];
       let rate = Number(this.donnees.taxeSejour) || 0;
       if (this.donneesParAnnee && this.donneesParAnnee[yr] && this.donneesParAnnee[yr].taxeSejour !== undefined) {
         rate = Number(this.donneesParAnnee[yr].taxeSejour);
       }
-      return this.calcNights(res.dateDebut, res.dateFin) * (Number(res.nbAdulte) || 0) * rate; 
+      return this.calcNights(res.dateDebut, res.dateFin) * (Number(res.nbAdulte) || 0) * rate;
     },
+
     calcTotalSejour(res) { return !res ? 0 : (Number(res.prixTotal) || 0) + this.calcMenage(res) + this.calcTaxeSejour(res) + this.calcLingeFacture(res); },
     
-    calcAcompte(res) {
+   calcAcompte(res) {
       if (!res) return 0;
-      const pct = (Number(this.donnees.pctAcompte) || 30) / 100;
+      const dSettings = this.getDonneesForRes(res);
+      const pct = (Number(dSettings.pctAcompte) || 30) / 100;
       return Math.ceil((Number(res.prixTotal) || 0) * pct);
     },
     
@@ -677,7 +750,18 @@ getDonneesForRes(res) {
     onStartDateChange() { if (this.form.dateFin && this.form.dateFin < this.form.dateDebut) this.form.dateFin = this.form.dateDebut; },
 
     submitReservation() {
-      if (this.form.dateFin <= this.form.dateDebut) return alert('La date de départ doit être après l\'arrivée.');
+      if (this.form.dateFin <= this.form.dateDebut) return alert("La date de départ doit être après l'arrivée.");
+      const yr = this.form.dateDebut.split('-')[0];
+      const dSettings = (this.donneesParAnnee && this.donneesParAnnee[yr]) ? this.donneesParAnnee[yr] : this.donnees;
+
+      if (dSettings && Array.isArray(dSettings.fermetures)) {
+        const estFerme = dSettings.fermetures.some(f => f.debut && f.fin && (this.form.dateDebut < f.fin) && (this.form.dateFin > f.debut));
+        if (estFerme && !confirm("Le logement est FERMÉ sur cette période !\nVoulez-vous forcer la création de cette réservation ?")) return;
+      }
+
+      const chevauchement = this.reservations.some(r => (this.form.dateDebut < r.dateFin) && (this.form.dateFin > r.dateDebut));
+      if (chevauchement && !confirm("Ces dates chevauchent une réservation déjà existante !\nVoulez-vous forcer la création ?")) return;
+
       if (this.isPerso(this.form)) {
         this.form.nbLitDouble = 0;
         this.form.nbLitSimple = 0;
@@ -713,6 +797,8 @@ getDonneesForRes(res) {
 
     calcNights(start, end) { return (!start || !end) ? 0 : Math.max(0, Math.round((new Date(end.split('-')[0], end.split('-')[1] - 1, end.split('-')[2]) - new Date(start.split('-')[0], start.split('-')[1] - 1, start.split('-')[2])) / (1000 * 60 * 60 * 24))); },
     formatDate(dStr) { return !dStr ? '' : `${dStr.split('-')[2]}/${dStr.split('-')[1]}`; },
-    formatCurrency(val) { return (Number(val) || 0).toFixed(2) + ' €'; }
+   formatCurrency(val) {
+      return (Number(val) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    },
   }
 }

@@ -114,7 +114,7 @@
         </div>
       </div>
 
-      <nav class="max-w-[1800px] mx-auto grid grid-cols-3 gap-1 border-t border-slate-800 pt-2 mt-2">
+     <nav class="max-w-[1800px] mx-auto grid grid-cols-3 sm:grid-cols-7 gap-1 border-t border-slate-800 pt-2 mt-2">
         <button @click="switchTab('calendrier')" :class="tab === 'calendrier' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition">
           <i data-lucide="calendar" class="w-3.5 h-3.5 mr-1"></i> Calendrier
         </button>
@@ -124,11 +124,17 @@
         <button @click="switchTab('paiements')" :class="tab === 'paiements' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition">
           <i data-lucide="credit-card" class="w-3.5 h-3.5 mr-1"></i> Paiements
         </button>
+        <button @click="switchTab('linge')" :class="tab === 'linge' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition">
+          <i data-lucide="bed-double" class="w-3.5 h-3.5 mr-1"></i> Linge (<span x-text="filteredLingeByYear.length"></span>)
+        </button>
         <button @click="switchTab('tarifs')" :class="tab === 'tarifs' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition">
           <i data-lucide="tag" class="w-3.5 h-3.5 mr-1"></i> Tarifs
         </button>
         <button @click="switchTab('comptabilite')" :class="tab === 'comptabilite' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition">
           <i data-lucide="calculator" class="w-3.5 h-3.5 mr-1"></i> Compta
+        </button>
+        <button @click="switchTab('prochaine')" :class="tab === 'prochaine' ? 'bg-slate-800 text-emerald-400 border-b-2 border-emerald-400' : 'text-slate-400 hover:text-white'" class="py-1.5 text-[11px] font-medium flex items-center justify-center rounded-t transition col-span-3 sm:col-span-1">
+          <i data-lucide="calendar-clock" class="w-3.5 h-3.5 mr-1"></i> Prochaine résa
         </button>
       </nav>
     </header>
@@ -189,10 +195,10 @@
       <section x-show="tab === 'reservations'" x-cloak>
         <div class="bg-white rounded-xl shadow p-4 mb-6">
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-bold text-slate-900">Liste des Réservations — <span class="text-emerald-600" x-text="currentYear"></span></h2>
+            <h2 class="text-xl font-bold text-slate-900 mb-4 pb-2 border-b">Liste des Réservations — <span class="text-emerald-600" x-text="currentYear"></span></h2>
           </div>
           
-          <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
             <table class="w-full text-center border-collapse text-[11px] whitespace-nowrap">
               <thead class="sticky top-0 bg-slate-800 text-white uppercase">
                 <tr>
@@ -205,7 +211,7 @@
                   <th class="px-1.5 py-2 align-middle">Bébé</th>
                   <th class="px-1.5 py-2 align-middle">État</th>
                   <th class="px-1.5 py-2 align-middle leading-tight">Code<br>Tarif</th>
-                  <th class="px-1.5 py-2 align-middle leading-tight">Ménage<br>0€</th>
+                  <th class="px-1.5 py-2 align-middle leading-tight">Ménage<br>Offert</th>
                   <th class="px-1.5 py-2 align-middle leading-tight">Tarif<br>Héb.</th>
                   <th class="px-1.5 py-2 align-middle">Ménage</th>
                   <th class="px-1.5 py-2 align-middle leading-tight">Taxe<br>Séj.</th>
@@ -244,13 +250,23 @@
                     <td class="px-1.5 py-1.5">
                       <span class="px-1 py-0.5 rounded text-[10px] font-bold uppercase block text-center"
                             :class="res.forceMenageNon === 'oui' ? 'bg-rose-100 text-rose-800' : 'bg-transparent text-slate-700'"
-                            x-text="res.forceMenageNon === 'oui' ? 'Oui(0€)' : 'Non'"></span>
+                            x-text="res.forceMenageNon === 'oui' ? 'Oui' : 'Non'"></span>
                     </td>
-                    <td class="px-1.5 py-1.5 text-slate-700 font-medium" x-text="formatCurrency(res.prixTotal)"></td>
-                    <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcMenage(res))"></td>
-                    <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcTaxeSejour(res))"></td>
-                    <td class="px-1.5 py-1.5 text-slate-600" x-text="formatCurrency(calcLingeFacture(res))"></td>
-                    <td class="px-1.5 py-1.5 font-extrabold text-emerald-700" x-text="formatCurrency(calcTotalSejour(res))"></td>
+
+                    <!-- Tarif Héb. -->
+                    <td class="px-1.5 py-1.5" :class="(Number(res.prixTotal) || 0) > 0 ? 'text-slate-700 font-medium' : 'text-slate-400 font-normal'" x-text="(Number(res.prixTotal) || 0) > 0 ? formatCurrency(res.prixTotal) : '-'"></td>
+
+                    <!-- Ménage -->
+                    <td class="px-1.5 py-1.5" :class="calcMenage(res) > 0 ? 'text-slate-600' : 'text-slate-400 font-normal'" x-text="calcMenage(res) > 0 ? formatCurrency(calcMenage(res)) : '-'"></td>
+
+                    <!-- Taxe Séj. -->
+                    <td class="px-1.5 py-1.5" :class="calcTaxeSejour(res) > 0 ? 'text-slate-600' : 'text-slate-400 font-normal'" x-text="calcTaxeSejour(res) > 0 ? formatCurrency(calcTaxeSejour(res)) : '-'"></td>
+
+                    <!-- Linge -->
+                    <td class="px-1.5 py-1.5" :class="calcLingeFacture(res) > 0 ? 'text-slate-600' : 'text-slate-400 font-normal'" x-text="calcLingeFacture(res) > 0 ? formatCurrency(calcLingeFacture(res)) : '-'"></td>
+
+                    <!-- Total Séjour -->
+                    <td class="px-1.5 py-1.5" :class="calcTotalSejour(res) > 0 ? 'font-extrabold text-emerald-700' : 'text-slate-400 font-normal'" x-text="calcTotalSejour(res) > 0 ? formatCurrency(calcTotalSejour(res)) : '-'"></td>
                     
                     <td class="px-1.5 py-1.5 text-center">
                       <div class="w-3.5 h-3.5 rounded-full mx-auto shadow-sm transition-colors" 
@@ -275,9 +291,9 @@
       <!-- ONGLET PAIEMENTS -->
       <section x-show="tab === 'paiements'" x-cloak>
         <div class="bg-white rounded-xl shadow p-6 mb-6">
-          <h2 class="text-xl font-bold text-slate-900 mb-4">Suivi des Paiements & Cautions — <span class="text-emerald-600" x-text="currentYear"></span></h2>
+          <h2 class="text-xl font-bold text-slate-900 mb-4 pb-2 border-b">Suivi des Paiements & Cautions — <span class="text-emerald-600" x-text="currentYear"></span></h2>
 
-          <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
             <table class="w-full border-collapse text-xs">
               <thead class="sticky top-0 bg-slate-800 text-white uppercase text-center">
                 <tr>
@@ -326,12 +342,116 @@
           </div>
         </div>
       </section>
+<!-- ONGLET LINGE -->
+      <section x-show="tab === 'linge'" x-cloak>
+        <div class="bg-white rounded-xl shadow p-4 sm:p-6 mb-6">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b">
+            <h2 class="text-xl font-bold text-slate-900">
+              Suivi & Réservation du Linge — <span class="text-emerald-600" x-text="currentYear"></span>
+            </h2>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+            <table class="w-full text-center border-collapse text-[11px] whitespace-nowrap">
+              <thead class="sticky top-0 bg-slate-800 text-white uppercase">
+                <tr>
+                  <th class="px-3 py-2 text-left">Client</th>
+                  <th class="px-3 py-2">Début</th>
+                  <th class="px-3 py-2">Fin</th>
+                  <th class="px-3 py-2">Lits Doubles</th>
+                  <th class="px-3 py-2">Lits Simples</th>
+                  <th class="px-3 py-2">Serviettes</th>
+                  <th class="px-3 py-2">Tapis / Torchons</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                <template x-for="(res, index) in filteredLingeByYear" :key="res.id">
+                  <tr :class="index % 2 === 0 ? 'bg-white' : 'bg-slate-50'" class="hover:bg-slate-100 transition align-middle">
+                    <td class="px-3 py-1.5 font-semibold text-slate-900 text-left" x-text="res.nom + ' ' + (res.prenom || '')"></td>
+                    <td class="px-3 py-1.5 font-bold text-slate-800" x-text="formatDate(res.dateDebut)"></td>
+                    <td class="px-3 py-1.5 font-bold text-slate-800" x-text="formatDate(res.dateFin)"></td>
+                    <td class="px-3 py-1.5 font-bold" :class="(Number(res.nbLitDouble) || 0) > 0 ? 'text-slate-900' : 'text-slate-400 font-normal'" x-text="(Number(res.nbLitDouble) || 0) > 0 ? res.nbLitDouble : '-'"></td>
+                    <td class="px-3 py-1.5 font-bold" :class="(Number(res.nbLitSimple) || 0) > 0 ? 'text-slate-900' : 'text-slate-400 font-normal'" x-text="(Number(res.nbLitSimple) || 0) > 0 ? res.nbLitSimple : '-'"></td>
+                    <td class="px-3 py-1.5 font-bold" :class="(Number(res.nbServiette) || 0) > 0 ? 'text-slate-900' : 'text-slate-400 font-normal'" x-text="(Number(res.nbServiette) || 0) > 0 ? res.nbServiette : '-'"></td>
+                    <td class="px-3 py-1.5 font-bold" :class="(Number(res.nbTapis) || 0) > 0 ? 'text-slate-900' : 'text-slate-400 font-normal'" x-text="(Number(res.nbTapis) || 0) > 0 ? res.nbTapis : '-'"></td>
+                  </tr>
+                </template>
+                <tr x-show="filteredLingeByYear.length === 0">
+                  <td colspan="7" class="p-8 text-center text-slate-400 text-sm">
+                    Aucune réservation avec linge enregistrée pour l'année <span x-text="currentYear"></span>.
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot x-show="filteredLingeByYear.length > 0" class="bg-slate-900 text-white font-extrabold text-[11px] uppercase border-t-2 border-slate-700">
+                <tr>
+                  <td colspan="3" class="px-3 py-2 text-left text-emerald-400 tracking-wide">
+                    Total à réserver
+                  </td>
+                  <td class="px-3 py-2 text-xs text-emerald-400" x-text="totauxLingeByYear.litDouble"></td>
+                  <td class="px-3 py-2 text-xs text-emerald-400" x-text="totauxLingeByYear.litSimple"></td>
+                  <td class="px-3 py-2 text-xs text-emerald-400" x-text="totauxLingeByYear.serviette"></td>
+                  <td class="px-3 py-2 text-xs text-emerald-400" x-text="totauxLingeByYear.tapis"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONGLET PROCHAINE RÉSERVATION -->
+      <section x-show="tab === 'prochaine'" x-cloak>
+        <div class="max-w-md mx-auto w-full">
+          <template x-if="nextReservation">
+            <div class="bg-white rounded-xl shadow p-6">
+              <p class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-1">Prochaine arrivée</p>
+              <h3 class="text-xl font-bold text-slate-900 mb-1" x-text="nextReservation.nom + ' ' + (nextReservation.prenom || '')"></h3>
+
+              <div class="mt-4 space-y-3 text-sm text-left">
+                <div class="bg-slate-50 p-3 rounded-lg border">
+                  <p class="font-bold text-slate-700">Séjour :</p>
+                  <p>Du <span class="font-semibold" x-text="nextReservation.dateDebut ? nextReservation.dateDebut.split('-').reverse().join('/') : ''"></span> au <span class="font-semibold" x-text="nextReservation.dateFin ? nextReservation.dateFin.split('-').reverse().join('/') : ''"></span> (<span x-text="calcNights(nextReservation.dateDebut, nextReservation.dateFin)"></span> nuits)</p>
+                  <p class="text-xs text-slate-500 mt-1" x-text="(nextReservation.nbAdulte || 1) + ' Adultes, ' + (nextReservation.nbEnfant || 0) + ' Enfants'"></p>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-lg border">
+                  <p class="font-bold text-slate-700 mb-1">Options Logement :</p>
+                  <p>Ménage : <span class="font-bold uppercase" :class="nextReservation.forceMenageNon === 'oui' ? 'text-rose-600' : 'text-emerald-600'" x-text="nextReservation.forceMenageNon === 'oui' ? 'NON' : 'OUI'"></span></p>
+                  <p>Remise de clés : <span class="font-bold uppercase" :class="isPerso(nextReservation) ? 'text-rose-600' : 'text-emerald-600'" x-text="isPerso(nextReservation) ? 'NON' : 'OUI'"></span></p>
+                  <p>Linge : <span class="font-bold uppercase" :class="hasLinge(nextReservation) ? 'text-emerald-600' : 'text-rose-600'" x-text="hasLinge(nextReservation) ? 'OUI' : 'NON'"></span></p>
+                  <p x-show="hasLinge(nextReservation)" class="text-xs text-slate-500 mb-1" x-text="`${nextReservation.nbLitDouble || 0} lit(s) double, ${nextReservation.nbLitSimple || 0} lit(s) simple, ${nextReservation.nbServiette || 0} serviette(s), ${nextReservation.nbTapis || 0} tapis/torchon`"></p>
+                  <p>Kit Bébé : <span class="font-bold uppercase text-sky-600" x-text="nextReservation.kitBebe || 'NON'"></span></p>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-lg border">
+                  <p class="font-bold text-slate-700">Contact :</p>
+                  <p>Téléphone :
+                    <template x-if="nextReservation.telephone">
+                      <a :href="'tel:' + nextReservation.telephone" class="font-bold text-blue-600 hover:underline" x-text="nextReservation.telephone"></a>
+                    </template>
+                    <template x-if="!nextReservation.telephone">
+                      <span class="font-medium text-slate-500">Non renseigné</span>
+                    </template>
+                  </p>
+                  <p>Pays : <span class="font-medium uppercase" x-text="nextReservation.pays || 'Non renseigné'"></span></p>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <template x-if="!nextReservation">
+            <div class="bg-white rounded-xl shadow p-8 text-center text-slate-500">
+              <p class="font-semibold text-slate-700">Aucune réservation à venir</p>
+              <p class="text-xs mt-1">Il n'y a pas encore de prochaine arrivée enregistrée.</p>
+            </div>
+          </template>
+        </div>
+      </section>
 
       <!-- ONGLET TARIFS -->
       <section x-show="tab === 'tarifs'" x-cloak>
         <div class="bg-white rounded-xl shadow p-4 mb-6">
           <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-            <div><h2 class="text-xl font-bold text-slate-900">Grille des Tarifs — <span class="text-emerald-600" x-text="currentYear"></span></h2></div>
+          <h2 class="text-xl font-bold text-slate-900 mb-4 pb-2 border-b">Grille des Tarifs — <span class="text-emerald-600" x-text="currentYear"></span></h2>
           </div>
 
           <div class="overflow-x-auto overflow-y-auto max-h-[600px] rounded-xl border border-slate-200 shadow-sm">
@@ -344,7 +464,7 @@
                   <th class="p-1 text-center leading-tight">Public</th>
                   <th class="p-1 text-center leading-tight">Booking</th>
                   <th class="p-1 text-center leading-tight">Libre</th>
-                  <th class="p-1 text-center bg-orange-500 text-white leading-tight">Prix Final</th>
+                  <th class="p-1 text-center bg-orange-500 text-white leading-tight">Correction<br>Booking</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
@@ -371,12 +491,16 @@
                     
                     <td class="p-1 text-center font-bold text-[8px] text-slate-600" x-text="formatDate(w.startISO) + ' - ' + formatDate(w.endISO)"></td>
                     
-                    <td class="p-1 text-center"><span class="font-bold text-slate-700" x-text="formatCurrency(w.public)"></span></td>
-                    <td class="p-1 text-center font-bold text-blue-600" x-text="formatCurrency(w.booking)"></td>
-                    <td class="p-1 text-center"><span class="font-bold text-purple-700" x-text="formatCurrency(w.libre)"></span></td>
+                    <td class="p-1 text-center">
+                      <span :class="(Number(w.public) || 0) > 0 ? 'font-bold text-slate-700' : 'text-slate-400 font-normal'" x-text="(Number(w.public) || 0) > 0 ? formatCurrency(w.public) : '-'"></span>
+                    </td>
+                    <td class="p-1 text-center" :class="(Number(w.booking) || 0) > 0 ? 'font-bold text-blue-600' : 'text-slate-400 font-normal'" x-text="(Number(w.booking) || 0) > 0 ? formatCurrency(w.booking) : '-'"></td>
+                    <td class="p-1 text-center">
+                      <span :class="(Number(w.libre) || 0) > 0 ? 'font-bold text-purple-700' : 'text-slate-400 font-normal'" x-text="(Number(w.libre) || 0) > 0 ? formatCurrency(w.libre) : '-'"></span>
+                    </td>
                     
                     <td class="p-1 text-center bg-orange-50/50">
-                      <span class="font-bold text-orange-900 text-[10px]" x-text="formatCurrency(w.correction)"></span>
+                      <span :class="(Number(w.correction) || 0) > 0 ? 'font-bold text-orange-900 text-[10px]' : 'text-slate-400 font-normal'" x-text="(Number(w.correction) || 0) > 0 ? formatCurrency(w.correction) : '-'"></span>
                     </td>
                   </tr>
                 </template>
@@ -389,8 +513,7 @@
       <!-- ONGLET COMPTABILITÉ -->
       <section x-show="tab === 'comptabilite'" x-cloak>
         <div class="bg-white rounded-xl shadow p-4 sm:p-6 mb-6">
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-4 sm:mb-6">Comptabilité & Bilan — <span class="text-emerald-600" x-text="currentYear"></span></h2>
-          
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-4 sm:mb-6 pb-2 border-b">Comptabilité & Bilan — <span class="text-emerald-600" x-text="currentYear"></span></h2>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             
             <!-- Colonne 1 : Synthèse -->
@@ -619,6 +742,18 @@
               <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 text-center">Adresse</label>
               <input type="text" x-model="form.adresse" class="w-full border border-slate-200 rounded-full px-4 py-1.5 sm:py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-center">
             </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 text-center">Code Postal</label>
+              <input type="text" x-model="form.codePostal" class="w-full border border-slate-200 rounded-full px-4 py-1.5 sm:py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-center">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 text-center">Ville</label>
+              <input type="text" x-model="form.ville" class="w-full border border-slate-200 rounded-full px-4 py-1.5 sm:py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-center">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 text-center">Pays</label>
+              <input type="text" x-model="form.pays" class="w-full border border-slate-200 rounded-full px-4 py-1.5 sm:py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-center">
+            </div>
           </div>
 
           <div class="flex justify-center space-x-4 pt-4 border-t mt-4">
@@ -630,12 +765,12 @@
     </div>
 
     <!-- MODAL FICHE CLIENT -->
-    <div x-show="showModalClient" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" x-cloak>
+    <div x-show="showModalClient" @click.self="showModalClient = false" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" x-cloak>
       <template x-if="selectedRes">
         <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 relative">
           <button @click="showModalClient = false" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-6 h-6"></i></button>
           
-          <h3 class="text-xl font-bold text-slate-900 mb-1" x-text="selectedRes.nom + ' ' + selectedRes.prenom"></h3>
+          <h3 class="text-xl font-bold text-slate-900 mb-1 pr-6" x-text="selectedRes.nom + ' ' + (selectedRes.prenom || '')"></h3>
           <p class="text-xs text-slate-400 uppercase font-semibold mb-4" x-text="'Origine : ' + (selectedRes.origine || 'N/C')"></p>
 
           <div class="space-y-3 text-sm">
@@ -643,6 +778,7 @@
               <p class="font-bold text-slate-700">Séjour :</p>
               <p>Du <span class="font-semibold" x-text="formatDate(selectedRes.dateDebut)"></span> au <span class="font-semibold" x-text="formatDate(selectedRes.dateFin)"></span> (<span x-text="calcNights(selectedRes.dateDebut, selectedRes.dateFin)"></span> nuits)</p>
               <p class="text-xs text-slate-500 mt-1" x-text="selectedRes.nbAdulte + ' Adultes, ' + (selectedRes.nbEnfant || 0) + ' Enfants'"></p>
+              <p x-show="hasLinge(selectedRes)" class="text-xs text-emerald-700 font-semibold mt-1" x-text="`Linge : ${selectedRes.nbLitDouble || 0} lit(s) double, ${selectedRes.nbLitSimple || 0} lit(s) simple, ${selectedRes.nbServiette || 0} serviette(s), ${selectedRes.nbTapis || 0} tapis/torchon`"></p>
               <p class="text-xs font-semibold mt-1" :class="selectedRes.kitBebe === 'oui' ? 'text-sky-700' : 'text-slate-500'">
                 Kit Bébé : <span class="uppercase" x-text="selectedRes.kitBebe || 'non'"></span>
               </p>
